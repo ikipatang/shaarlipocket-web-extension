@@ -1,0 +1,39 @@
+{
+  "name": "shaarlipocket-web-extension",
+  "version": "1.0.0",
+  "description": "Share links to Shaarli and browse your recent bookmarks",
+  "main": "src/background.js",
+  "keywords": [
+    "web",
+    "extension",
+    "firefox",
+    "shaarli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ikipatang/shaarlipocket-web-extension.git"
+  },
+  "author": "ikipatang",
+  "license": "GPL-3.0",
+  "devDependencies": {
+    "eslint": "^8.57.1",
+    "eslint-config-airbnb-base": "^15.0.0",
+    "eslint-plugin-import": "^2.32.0",
+    "jest": "^30.3.0",
+    "jest-environment-jsdom": "^30.3.0",
+    "web-ext": "^10.0.0"
+  },
+  "scripts": {
+    "lint": "eslint . && web-ext lint",
+    "start": "web-ext run",
+    "dev": "node scripts/dev.js",
+    "build": "web-ext build",
+    "test": "jest"
+  },
+  "jest": {
+    "testEnvironment": "jsdom",
+    "setupFiles": [
+      "./tests/setup.js"
+    ]
+  }
+}

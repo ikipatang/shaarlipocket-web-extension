@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <link rel="stylesheet" href="options.css"/>
+  </head>
+  <body>
+    <div class="main">
+      <h2>Shaarlipocket</h2>
+
+      <fieldset>
+        <legend>General</legend>
+        <div class="row">
+          <label>
+            <input id="pageAction" type="checkbox" name="pageAction">
+            <span>Button in address bar</span>
+          </label>
+        </div>
+        <div class="row">
+          <label>
+            <input id="retrieveDescription" type="checkbox" name="retrieveDescription">
+            <span>Automatically retrieve description</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Popup</legend>
+        <div class="row">
+          <label>
+            <span>Width</span>
+            <input id="popupWidth" type="number" min="45" name="popupWidth" placeholder="800">
+          </label>
+          <label>
+            <span>Height</span>
+            <input id="popupHeight" type="number" min="45" name="popupHeight" placeholder="900">
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Shaarli instance</legend>
+        <div class="row">
+          <label>
+            <span>Shaarli URL</span>
+            <input id="url" type="url" name="url" placeholder="https://shaarli.example.com">
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>RSS Feed</legend>
+        <div class="row">
+          <label>
+            <span>Number of items</span>
+            <input id="rssCount" type="number" min="1" max="100" name="rssCount" placeholder="20">
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="button-row">
+        <button id="save-button" type="submit">Save</button>
+      </div>
+    </div>
+
+    <script src="options.js"></script>
+  </body>
+</html>
