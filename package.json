@@ -27,7 +27,7 @@
     "lint": "eslint . && web-ext lint",
     "start": "web-ext run",
     "dev": "node scripts/dev.js",
-    "build": "web-ext build",
+    "build": "web-ext build --overwrite-dest",
     "test": "jest",
     "coverage": "jest --coverage"
   },
