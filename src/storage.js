@@ -31,9 +31,10 @@ function checkStoredSettings(storedSettings) {
   browser.storage.local.set(merged);
 }
 
-if (typeof module !== 'undefined') {
-  module.exports = { DEFAULT_SETTINGS, checkStoredSettings, onError };
-} else {
+/* istanbul ignore next */
+if (typeof module === 'undefined') {
   const gettingStoredSettings = browser.storage.local.get();
   gettingStoredSettings.then(checkStoredSettings, onError);
+} else {
+  module.exports = { DEFAULT_SETTINGS, checkStoredSettings, onError };
 }

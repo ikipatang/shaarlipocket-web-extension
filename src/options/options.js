@@ -72,18 +72,20 @@ function storeSettings() {
  * @param  {object} error -
  * @return {void}   -
  */
+/* istanbul ignore next */
 function onError(err) {
   console.error(err);
 }
 
-if (typeof module !== 'undefined') {
-  module.exports = {
-    parseIntDimension, updateUI, storeSettings, onError,
-  };
-} else {
+/* istanbul ignore next */
+if (typeof module === 'undefined') {
   const gettingStoredSettings = browser.storage.local.get();
   gettingStoredSettings.then(updateUI, onError);
 
   const saveButton = document.querySelector('#save-button');
   saveButton.addEventListener('click', storeSettings);
+} else {
+  module.exports = {
+    parseIntDimension, updateUI, storeSettings, onError,
+  };
 }

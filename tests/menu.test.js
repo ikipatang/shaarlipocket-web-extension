@@ -117,6 +117,18 @@ describe('menu', () => {
     it('has maxCachedItems of 500', () => {
       expect(maxCachedItems).toBe(500);
     });
+
+    it('allows setting itemsPerPage', () => {
+      menu.itemsPerPage = 10;
+      expect(menu.itemsPerPage).toBe(10);
+      menu.itemsPerPage = 20;
+    });
+
+    it('allows setting maxCachedItems', () => {
+      menu.maxCachedItems = 100;
+      expect(menu.maxCachedItems).toBe(100);
+      menu.maxCachedItems = 500;
+    });
   });
 
   describe('renderFeed', () => {
@@ -306,11 +318,187 @@ describe('menu', () => {
       expect(document.getElementById('page-info').textContent).toBe('1 / 2');
     });
 
+    it('navigates back with prev button', () => {
+      setItems(makeItems(25));
+      document.getElementById('next-btn').click();
+      expect(document.getElementById('page-info').textContent).toBe('2 / 2');
+
+      document.getElementById('prev-btn').click();
+      expect(document.getElementById('page-info').textContent).toBe('1 / 2');
+      expect(document.getElementById('prev-btn').disabled).toBe(true);
+    });
+
     it('hides pagination during search', () => {
       setItems(makeItems(25));
       expect(document.getElementById('pagination').classList.contains('hidden')).toBe(false);
       updatePagination(true);
       expect(document.getElementById('pagination').classList.contains('hidden')).toBe(true);
+    });
+  });
+
+  describe('button click listeners', () => {
+    beforeEach(() => {
+      jest.clearAllMocks();
+      window.close = jest.fn();
+    });
+
+    it('visit-button opens shaarli URL when configured', async () => {
+      browser.storage.local.get.mockResolvedValue({ url: 'https://shaarli.example.com' });
+      document.getElementById('visit-button').click();
+      await new Promise(process.nextTick);
+
+      expect(browser.tabs.create).toHaveBeenCalledWith({
+        active: true,
+        url: 'https://shaarli.example.com',
+      });
+    });
+
+    it('visit-button opens settings when no URL configured', async () => {
+      browser.storage.local.get.mockResolvedValue({});
+      document.getElementById('visit-button').click();
+      await new Promise(process.nextTick);
+
+      expect(browser.runtime.sendMessage).toHaveBeenCalledWith({ action: 'show.settings' });
+    });
+
+    it('settings-button sends show.settings message', () => {
+      document.getElementById('settings-button').click();
+      expect(browser.runtime.sendMessage).toHaveBeenCalledWith({ action: 'show.settings' });
+    });
+
+    it('shaarli-button sends share.main message', () => {
+      document.getElementById('shaarli-button').click();
+      expect(browser.runtime.sendMessage).toHaveBeenCalledWith({ action: 'share.main' });
+    });
+  });
+
+  describe('search filter', () => {
+    beforeEach(() => {
+      menu.itemsPerPage = 20;
+      document.getElementById('feed-list').innerHTML = '';
+      const status = document.createElement('div');
+      status.id = 'feed-status';
+      document.getElementById('feed-list').appendChild(status);
+    });
+
+    it('filters items by search query', () => {
+      setItems([
+        {
+          title: 'JavaScript Guide', link: '#', pubDate: '', tags: ['js'],
+        },
+        {
+          title: 'Python Tutorial', link: '#', pubDate: '', tags: ['py'],
+        },
+        {
+          title: 'CSS Tips', link: '#', pubDate: '', tags: ['css'],
+        },
+      ]);
+
+      const input = document.getElementById('search-input');
+      input.value = 'python';
+      input.dispatchEvent(new Event('input'));
+
+      const feedItems = document.querySelectorAll('.feed-item');
+      expect(feedItems).toHaveLength(1);
+      expect(feedItems[0].querySelector('.feed-item-title').textContent).toBe('Python Tutorial');
+    });
+
+    it('restores full list when search is cleared', () => {
+      setItems(makeItems(5));
+
+      const input = document.getElementById('search-input');
+      input.value = 'Post 1';
+      input.dispatchEvent(new Event('input'));
+      expect(document.querySelectorAll('.feed-item')).toHaveLength(1);
+
+      input.value = '';
+      input.dispatchEvent(new Event('input'));
+      expect(document.querySelectorAll('.feed-item')).toHaveLength(5);
+    });
+  });
+
+  describe('loadFeed', () => {
+    const { loadFeed } = menu;
+
+    beforeEach(() => {
+      jest.clearAllMocks();
+      document.getElementById('feed-list').innerHTML = '';
+      const status = document.createElement('div');
+      status.id = 'feed-status';
+      status.textContent = 'Loading...';
+      document.getElementById('feed-list').appendChild(status);
+    });
+
+    it('shows message when no URL is configured', async () => {
+      browser.storage.local.get.mockResolvedValue({});
+      loadFeed();
+      await new Promise(process.nextTick);
+
+      expect(document.getElementById('feed-status').textContent).toBe('Configure your Shaarli URL in settings');
+    });
+
+    it('renders cached items immediately', async () => {
+      browser.storage.local.get.mockResolvedValue({
+        url: 'https://shaarli.example.com',
+        rssCount: 20,
+        cacheSize: 500,
+        cachedFeedItems: [
+          {
+            title: 'Cached Post', link: '#', pubDate: '', tags: [],
+          },
+        ],
+      });
+      global.fetch = jest.fn().mockRejectedValue(new Error('network'));
+
+      loadFeed();
+      await new Promise(process.nextTick);
+
+      const feedItems = document.querySelectorAll('.feed-item');
+      expect(feedItems).toHaveLength(1);
+      expect(feedItems[0].querySelector('.feed-item-title').textContent).toBe('Cached Post');
+    });
+
+    it('fetches and renders RSS feed', async () => {
+      const rssXml = `<?xml version="1.0"?>
+        <rss version="2.0"><channel>
+          <item><title>Remote Post</title><link>https://example.com</link></item>
+        </channel></rss>`;
+
+      browser.storage.local.get.mockResolvedValue({
+        url: 'https://shaarli.example.com',
+        rssCount: 20,
+        cacheSize: 500,
+      });
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        text: () => Promise.resolve(rssXml),
+      });
+
+      loadFeed();
+      await new Promise(process.nextTick);
+      await new Promise(process.nextTick);
+
+      const feedItems = document.querySelectorAll('.feed-item');
+      expect(feedItems).toHaveLength(1);
+      expect(feedItems[0].querySelector('.feed-item-title').textContent).toBe('Remote Post');
+      expect(browser.storage.local.set).toHaveBeenCalledWith({
+        cachedFeedItems: expect.any(Array),
+      });
+    });
+
+    it('shows error when fetch fails and no cache', async () => {
+      browser.storage.local.get.mockResolvedValue({
+        url: 'https://shaarli.example.com',
+        rssCount: 20,
+        cacheSize: 500,
+      });
+      global.fetch = jest.fn().mockRejectedValue(new Error('Network error'));
+
+      loadFeed();
+      await new Promise(process.nextTick);
+      await new Promise(process.nextTick);
+
+      expect(document.getElementById('feed-status').textContent).toBe('Failed to load feed: Network error');
     });
   });
 });

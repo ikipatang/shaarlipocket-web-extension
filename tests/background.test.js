@@ -1,12 +1,28 @@
 const { openInPopup, shareCurrentTab, showPageAction } = require('../src/background');
 
+// Capture listener callbacks registered at require time
+const onActivatedCallback = browser.tabs.onActivated.addListener.mock.calls[0][0];
+const onUpdatedCallback = browser.tabs.onUpdated.addListener.mock.calls[0][0];
+const onMessageCallback = browser.runtime.onMessage.addListener.mock.calls[0][0];
+
 describe('background', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
 
   describe('openInPopup', () => {
-    it('opens a popup window when browser.windows is available', () => {
+    it('opens a new tab when browser.tabs is available', () => {
+      openInPopup('https://example.com', 800, 600);
+      expect(browser.tabs.create).toHaveBeenCalledWith({
+        active: true,
+        url: 'https://example.com',
+      });
+    });
+
+    it('falls back to popup window when browser.tabs is not available', () => {
+      const origTabs = browser.tabs;
+      browser.tabs = undefined;
+
       openInPopup('https://example.com', 800, 600);
       expect(browser.windows.create).toHaveBeenCalledWith({
         url: 'https://example.com',
@@ -15,18 +31,19 @@ describe('background', () => {
         width: 800,
         height: 600,
       });
+
+      browser.tabs = origTabs;
     });
 
-    it('falls back to tab when browser.windows is not available', () => {
+    it('does nothing when neither tabs nor windows is available', () => {
+      const origTabs = browser.tabs;
       const origWindows = browser.windows;
+      browser.tabs = undefined;
       browser.windows = undefined;
 
       openInPopup('https://example.com', 800, 600);
-      expect(browser.tabs.create).toHaveBeenCalledWith({
-        active: true,
-        url: 'https://example.com',
-      });
 
+      browser.tabs = origTabs;
       browser.windows = origWindows;
     });
   });
@@ -49,7 +66,7 @@ describe('background', () => {
         + `?post=${encodeURIComponent(tab.url)}`
         + '&source=bookmarklet'
         + `&title=${encodeURIComponent(tab.title)}`;
-      expect(browser.windows.create).toHaveBeenCalledWith(
+      expect(browser.tabs.create).toHaveBeenCalledWith(
         expect.objectContaining({ url: expectedUrl }),
       );
     });
@@ -60,7 +77,7 @@ describe('background', () => {
       await new Promise(process.nextTick);
 
       expect(browser.runtime.openOptionsPage).toHaveBeenCalled();
-      expect(browser.windows.create).not.toHaveBeenCalled();
+      expect(browser.tabs.create).not.toHaveBeenCalled();
     });
 
     it('omits title when retrieveDescription is true', async () => {
@@ -71,7 +88,7 @@ describe('background', () => {
       shareCurrentTab(tab);
       await new Promise(process.nextTick);
 
-      expect(browser.windows.create).toHaveBeenCalledWith(
+      expect(browser.tabs.create).toHaveBeenCalledWith(
         expect.objectContaining({
           url: expect.not.stringContaining('&title='),
         }),
@@ -83,7 +100,7 @@ describe('background', () => {
       shareCurrentTab({ url: 'https://page.example.com' });
       await new Promise(process.nextTick);
 
-      expect(browser.windows.create).toHaveBeenCalledWith(
+      expect(browser.tabs.create).toHaveBeenCalledWith(
         expect.objectContaining({
           url: expect.stringContaining(
             `&title=${encodeURIComponent('https://page.example.com')}`,
@@ -108,6 +125,57 @@ describe('background', () => {
       await new Promise(process.nextTick);
 
       expect(browser.pageAction.hide).toHaveBeenCalledWith(42);
+    });
+  });
+
+  describe('listeners', () => {
+    it('onActivated listener calls showPageAction', async () => {
+      browser.storage.local.get.mockResolvedValue({ pageAction: true });
+
+      onActivatedCallback({ tabId: 10 });
+      await new Promise(process.nextTick);
+
+      expect(browser.pageAction.show).toHaveBeenCalledWith(10);
+    });
+
+    it('onUpdated listener calls showPageAction on complete', async () => {
+      browser.storage.local.get.mockResolvedValue({ pageAction: true });
+
+      onUpdatedCallback(10, { status: 'complete' });
+      await new Promise(process.nextTick);
+
+      expect(browser.pageAction.show).toHaveBeenCalledWith(10);
+    });
+
+    it('onUpdated listener ignores non-complete status', async () => {
+      onUpdatedCallback(10, { status: 'loading' });
+      await new Promise(process.nextTick);
+
+      expect(browser.pageAction.show).not.toHaveBeenCalled();
+    });
+
+    it('onMessage opens options page for show.settings action', () => {
+      onMessageCallback({ action: 'show.settings' });
+
+      expect(browser.runtime.openOptionsPage).toHaveBeenCalled();
+    });
+
+    it('onMessage shares current tab for other actions', async () => {
+      const tab = { url: 'https://example.com', title: 'Test' };
+      browser.tabs.query.mockResolvedValue([tab]);
+      browser.storage.local.get.mockResolvedValue({
+        url: 'https://shaarli.example.com',
+        retrieveDescription: false,
+        popupWidth: 800,
+        popupHeight: 900,
+      });
+
+      onMessageCallback({ action: 'share.main' });
+      await new Promise(process.nextTick);
+      await new Promise(process.nextTick);
+
+      expect(browser.tabs.query).toHaveBeenCalledWith({ active: true, currentWindow: true });
+      expect(browser.tabs.create).toHaveBeenCalled();
     });
   });
 });

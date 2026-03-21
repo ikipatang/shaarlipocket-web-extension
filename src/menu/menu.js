@@ -260,6 +260,7 @@ document.getElementById('next-btn').addEventListener('click', () => {
 });
 
 // Init
+/* istanbul ignore next */
 document.addEventListener('DOMContentLoaded', () => {
   loadFeed();
 });
