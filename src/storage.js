@@ -2,7 +2,6 @@
 Default settings. Initialize storage to these values.
 */
 const DEFAULT_SETTINGS = {
-  showMenu: true,
   retrieveDescription: true,
   pageAction: true,
   popupWidth: 800,

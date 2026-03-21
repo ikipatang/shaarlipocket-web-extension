@@ -8,7 +8,6 @@ describe('storage', () => {
   describe('DEFAULT_SETTINGS', () => {
     it('has expected default values', () => {
       expect(DEFAULT_SETTINGS).toEqual({
-        showMenu: true,
         retrieveDescription: true,
         pageAction: true,
         popupWidth: 800,
@@ -45,7 +44,6 @@ describe('storage', () => {
       expect(browser.storage.local.set).toHaveBeenCalledWith(
         expect.objectContaining({
           url: 'https://shaarli.example.com',
-          showMenu: true,
           rssCount: 20,
           retrieveDescription: true,
           pageAction: true,
