@@ -6,6 +6,7 @@ document.body.innerHTML = `
   <input type="number" id="popupHeight" />
   <input type="url" id="url" />
   <input type="number" id="rssCount" />
+  <input type="number" id="cacheSize" />
   <button id="save-button">Save</button>
 `;
 
@@ -51,6 +52,7 @@ describe('options', () => {
         popupHeight: 768,
         url: 'https://shaarli.example.com',
         rssCount: 30,
+        cacheSize: 200,
       };
 
       updateUI(settings);
@@ -61,6 +63,7 @@ describe('options', () => {
       expect(document.querySelector('#popupHeight').value).toBe('768');
       expect(document.querySelector('#url').value).toBe('https://shaarli.example.com');
       expect(document.querySelector('#rssCount').value).toBe('30');
+      expect(document.querySelector('#cacheSize').value).toBe('200');
     });
 
     it('defaults rssCount to 20 when falsy', () => {
@@ -71,9 +74,11 @@ describe('options', () => {
         popupHeight: 900,
         url: '',
         rssCount: 0,
+        cacheSize: 0,
       });
 
       expect(document.querySelector('#rssCount').value).toBe('20');
+      expect(document.querySelector('#cacheSize').value).toBe('500');
     });
   });
 
@@ -85,6 +90,7 @@ describe('options', () => {
       document.querySelector('#popupHeight').value = '900';
       document.querySelector('#url').value = 'https://shaarli.example.com';
       document.querySelector('#rssCount').value = '25';
+      document.querySelector('#cacheSize').value = '300';
 
       storeSettings();
 
@@ -95,18 +101,20 @@ describe('options', () => {
         popupHeight: 900,
         url: 'https://shaarli.example.com',
         rssCount: 25,
+        cacheSize: 300,
       });
     });
 
     it('defaults rssCount to 20 for invalid values', () => {
       document.querySelector('#rssCount').value = 'abc';
+      document.querySelector('#cacheSize').value = 'abc';
       document.querySelector('#popupWidth').value = '800';
       document.querySelector('#popupHeight').value = '900';
 
       storeSettings();
 
       expect(browser.storage.local.set).toHaveBeenCalledWith(
-        expect.objectContaining({ rssCount: 20 }),
+        expect.objectContaining({ rssCount: 20, cacheSize: 500 }),
       );
     });
 
@@ -114,6 +122,7 @@ describe('options', () => {
       document.querySelector('#popupWidth').value = '10';
       document.querySelector('#popupHeight').value = '20';
       document.querySelector('#rssCount').value = '20';
+      document.querySelector('#cacheSize').value = '500';
 
       storeSettings();
 

@@ -21,7 +21,7 @@ document.getElementById('shaarli-button').addEventListener('click', () => {
 });
 
 // Pagination state
-const MAX_CACHED_ITEMS = 500;
+let maxCachedItems = 500;
 let itemsPerPage = 20;
 let currentPage = 0;
 let allItems = [];
@@ -212,6 +212,7 @@ function loadFeed() {
     }
 
     itemsPerPage = storage.rssCount || 20;
+    maxCachedItems = storage.cacheSize || 500;
 
     // Render cached items immediately
     if (storage.cachedFeedItems && storage.cachedFeedItems.length > 0) {
@@ -219,7 +220,7 @@ function loadFeed() {
     }
 
     // Fetch latest bookmarks in background
-    const rssUrl = `${storage.url.replace(/\/$/, '')}/?do=rss&nb=${MAX_CACHED_ITEMS}`;
+    const rssUrl = `${storage.url.replace(/\/$/, '')}/?do=rss&nb=${maxCachedItems}`;
 
     fetch(rssUrl)
       .then((response) => {
@@ -228,7 +229,7 @@ function loadFeed() {
         return response.text();
       })
       .then((xml) => {
-        const items = parseRss(xml).slice(0, MAX_CACHED_ITEMS);
+        const items = parseRss(xml).slice(0, maxCachedItems);
         browser.storage.local.set({ cachedFeedItems: items });
         setItems(items);
       })
@@ -272,7 +273,8 @@ if (typeof module !== 'undefined') {
     updatePagination,
     setItems,
     loadFeed,
-    MAX_CACHED_ITEMS,
+    get maxCachedItems() { return maxCachedItems; },
+    set maxCachedItems(val) { maxCachedItems = val; },
     get itemsPerPage() { return itemsPerPage; },
     set itemsPerPage(val) { itemsPerPage = val; },
   };

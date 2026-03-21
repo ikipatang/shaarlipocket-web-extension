@@ -14,6 +14,7 @@ describe('storage', () => {
         popupHeight: 900,
         url: '',
         rssCount: 20,
+        cacheSize: 500,
       });
     });
   });

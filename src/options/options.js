@@ -26,6 +26,7 @@ function updateUI(restoredSettings) {
   const popupHeight = document.querySelector('#popupHeight');
   const url = document.querySelector('#url');
   const rssCount = document.querySelector('#rssCount');
+  const cacheSize = document.querySelector('#cacheSize');
 
   pageAction.checked = restoredSettings.pageAction;
   retrieveDescription.checked = restoredSettings.retrieveDescription;
@@ -33,6 +34,7 @@ function updateUI(restoredSettings) {
   popupHeight.value = restoredSettings.popupHeight;
   url.value = restoredSettings.url;
   rssCount.value = restoredSettings.rssCount || 20;
+  cacheSize.value = restoredSettings.cacheSize || 500;
 }
 
 /**
@@ -46,8 +48,10 @@ function storeSettings() {
   const popupHeight = document.querySelector('#popupHeight');
   const url = document.querySelector('#url');
   const rssCount = document.querySelector('#rssCount');
+  const cacheSize = document.querySelector('#cacheSize');
 
   const rssCountVal = parseInt(rssCount.value, 10);
+  const cacheSizeVal = parseInt(cacheSize.value, 10);
 
   const settings = {
     pageAction: pageAction.checked,
@@ -56,6 +60,7 @@ function storeSettings() {
     popupHeight: parseIntDimension(popupHeight.value),
     url: url.value,
     rssCount: Number.isNaN(rssCountVal) || rssCountVal < 1 ? 20 : rssCountVal,
+    cacheSize: Number.isNaN(cacheSizeVal) || cacheSizeVal < 1 ? 500 : cacheSizeVal,
   };
 
   browser.storage.local.set(settings);

@@ -8,6 +8,7 @@ const DEFAULT_SETTINGS = {
   popupHeight: 900,
   url: '',
   rssCount: 20,
+  cacheSize: 500,
 };
 
 /**

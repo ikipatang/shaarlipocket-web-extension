@@ -21,7 +21,7 @@ const {
   renderFeed,
   updatePagination,
   setItems,
-  MAX_CACHED_ITEMS,
+  maxCachedItems,
 } = menu;
 
 function makeItems(count) {
@@ -114,8 +114,8 @@ describe('menu', () => {
       expect(menu.itemsPerPage).toBe(20);
     });
 
-    it('has MAX_CACHED_ITEMS of 500', () => {
-      expect(MAX_CACHED_ITEMS).toBe(500);
+    it('has maxCachedItems of 500', () => {
+      expect(maxCachedItems).toBe(500);
     });
   });
 
