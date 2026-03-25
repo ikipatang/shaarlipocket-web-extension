@@ -1,12 +1,12 @@
 {
   "name": "Shaarlipocket",
   "description": "Share links to Shaarli and browse your recent bookmarks",
-  "version": "1.0.0",
+  "version": "0.0.1",
   "homepage_url": "https://github.com/ikipatang/shaarlipocket-web-extension",
   "manifest_version": 2,
   "browser_specific_settings": {
     "gecko": {
-      "id": "shaarlipocket@imirhil.fr",
+      "id": "shaarlipocket@ikipatang.com",
       "data_collection_permissions": {
         "required": ["none"]
       }

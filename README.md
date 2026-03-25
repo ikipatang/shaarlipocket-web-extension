@@ -1,5 +1,7 @@
 # Shaarlipocket
 
+[![CI](https://github.com/ikipatang/shaarlipocket-web-extension/actions/workflows/ci.yml/badge.svg)](https://github.com/ikipatang/shaarlipocket-web-extension/actions/workflows/ci.yml)
+
 Firefox web extension (Manifest V2) that shares links to a [Shaarli](https://github.com/shaarli/Shaarli) instance and displays recent bookmarks from its RSS feed.
 
 This extension is inspired by [in-my-pocket](https://github.com/pabuisson/in-my-pocket/) and is an improvement of [shaarli-web-extension](https://github.com/ikipatang/shaarli-web-extension).
