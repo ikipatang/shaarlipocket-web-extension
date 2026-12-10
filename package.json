@@ -1,6 +1,6 @@
 {
   "name": "shaarlipocket-web-extension",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Share links to Shaarli and browse your recent bookmarks",
   "main": "src/background.js",
   "keywords": [

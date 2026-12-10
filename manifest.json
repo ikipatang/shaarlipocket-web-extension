@@ -1,7 +1,7 @@
 {
   "name": "Shaarlipocket",
   "description": "Share links to Shaarli and browse your recent bookmarks",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "homepage_url": "https://github.com/ikipatang/shaarlipocket-web-extension",
   "developer": {
     "name": "ikipatang",

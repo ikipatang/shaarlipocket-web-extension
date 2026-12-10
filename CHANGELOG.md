@@ -1,3 +1,7 @@
+## 1.0.1 (2026-12-10)
+
+First version listed on addons.mozilla.org. No change in the extension itself.
+
 ## 1.0.0 (2026-12-10)
 
 ### Features
