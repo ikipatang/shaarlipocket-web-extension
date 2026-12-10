@@ -2,6 +2,7 @@
 document.body.innerHTML = `
   <button id="visit-button"></button>
   <input type="text" id="search-input">
+  <button id="login-button" class="hidden"></button>
   <button id="settings-button"></button>
   <button id="shaarli-button"></button>
   <div id="feed-list"></div>
@@ -11,6 +12,7 @@ document.body.innerHTML = `
     <span id="page-info">1 / 1</span>
     <button id="next-btn" disabled></button>
   </div>
+  <iframe id="login-frame" class="hidden"></iframe>
 `;
 
 const menu = require('../src/menu/menu');
@@ -76,6 +78,14 @@ describe('menu', () => {
       const xml = `<?xml version="1.0"?>
         <rss version="2.0"><channel></channel></rss>`;
       expect(parseRss(xml)).toEqual([]);
+    });
+
+    it('throws "not an RSS feed" for a page that is not RSS', () => {
+      expect(() => parseRss('<html><body>error</body></html>')).toThrow('not an RSS feed');
+    });
+
+    it('throws "not an RSS feed" for malformed XML', () => {
+      expect(() => parseRss('<rss><channel>')).toThrow('not an RSS feed');
     });
 
     it('defaults title to "Untitled" and link to "#" when missing', () => {
@@ -213,7 +223,7 @@ describe('menu', () => {
       expect(el.querySelector('.feed-item-tags')).toBeNull();
     });
 
-    it('removes status element after rendering items', () => {
+    it('hides status element after rendering items', () => {
       renderFeed(
         [
           {
@@ -221,7 +231,17 @@ describe('menu', () => {
           },
         ],
       );
-      expect(document.getElementById('feed-status')).toBeNull();
+      expect(document.getElementById('feed-status').classList.contains('hidden')).toBe(true);
+    });
+
+    it('shows "No bookmarks found" again after items were rendered', () => {
+      renderFeed([{
+        title: 'Post', link: '#', pubDate: '', tags: [],
+      }]);
+      renderFeed([]);
+      const status = document.getElementById('feed-status');
+      expect(status.classList.contains('hidden')).toBe(false);
+      expect(status.textContent).toBe('No bookmarks found');
     });
 
     it('clears previous items on re-render', () => {
@@ -420,8 +440,11 @@ describe('menu', () => {
   describe('loadFeed', () => {
     const { loadFeed } = menu;
 
+    afterEach(() => window.history.replaceState({}, '', '/'));
+
     beforeEach(() => {
       jest.clearAllMocks();
+      window.history.replaceState({}, '', '/?login');
       document.getElementById('feed-list').innerHTML = '';
       const status = document.createElement('div');
       status.id = 'feed-status';
@@ -486,6 +509,41 @@ describe('menu', () => {
       });
     });
 
+    it('keeps the cache and shows the error when the feed is not RSS', async () => {
+      browser.storage.local.get.mockResolvedValue({
+        url: 'https://shaarli.example.com',
+        rssCount: 20,
+        cacheSize: 500,
+        cachedFeedItems: [{
+          title: 'Cached Post', link: '#', pubDate: '', tags: [],
+        }],
+      });
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true, text: () => Promise.resolve('<html><body>error</body></html>'),
+      });
+
+      loadFeed();
+      await new Promise(process.nextTick);
+      await new Promise(process.nextTick);
+
+      expect(browser.storage.local.set).not.toHaveBeenCalled();
+      expect(document.querySelector('.feed-item-title').textContent).toBe('Cached Post');
+    });
+
+    it('shows "not an RSS feed" when the feed is not RSS and there is no cache', async () => {
+      browser.storage.local.get.mockResolvedValue({ url: 'https://shaarli.example.com', rssCount: 20, cacheSize: 500 });
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true, text: () => Promise.resolve('<html><body>error</body></html>'),
+      });
+
+      loadFeed();
+      await new Promise(process.nextTick);
+      await new Promise(process.nextTick);
+
+      expect(browser.storage.local.set).not.toHaveBeenCalled();
+      expect(document.getElementById('feed-status').textContent).toBe('Failed to load feed: not an RSS feed');
+    });
+
     it('shows error when fetch fails and no cache', async () => {
       browser.storage.local.get.mockResolvedValue({
         url: 'https://shaarli.example.com',
@@ -499,6 +557,228 @@ describe('menu', () => {
       await new Promise(process.nextTick);
 
       expect(document.getElementById('feed-status').textContent).toBe('Failed to load feed: Network error');
+    });
+
+    it('shows the access message, and sends no request, when the host is not granted', async () => {
+      browser.storage.local.get.mockResolvedValue({
+        url: 'https://shaarli.example.com',
+        popupLogin: true,
+        cachedFeedItems: [{
+          title: 'Cached Post', link: '#', pubDate: '', tags: [],
+        }],
+      });
+      browser.permissions.contains.mockResolvedValueOnce(false);
+      global.fetch = jest.fn();
+
+      loadFeed();
+      await new Promise(process.nextTick);
+      await new Promise(process.nextTick);
+
+      expect(browser.permissions.contains).toHaveBeenCalledWith({ origins: ['*://shaarli.example.com/*'] });
+      expect(document.getElementById('feed-status').textContent).toBe('Open settings and click Save to allow access');
+      expect(document.querySelectorAll('.feed-item')).toHaveLength(0);
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    it('fetches the feed without the HTTP cache', async () => {
+      browser.storage.local.get.mockResolvedValue({ url: 'https://shaarli.example.com', rssCount: 20, cacheSize: 500 });
+      global.fetch = jest.fn().mockRejectedValue(new Error('network'));
+
+      loadFeed();
+      await new Promise(process.nextTick);
+
+      expect(global.fetch).toHaveBeenCalledWith(
+        'https://shaarli.example.com/?do=rss&nb=500',
+        { cache: 'no-store' },
+      );
+    });
+
+    it('does not throw on a second run when the status element is gone', async () => {
+      browser.storage.local.get.mockResolvedValue({ url: 'https://shaarli.example.com', rssCount: 20, cacheSize: 500 });
+      // Capture the error handler: a throw inside a real promise chain would go unnoticed
+      let onError;
+      const chain = { then: () => chain, catch: (handler) => { onError = handler; } };
+      global.fetch = jest.fn(() => chain);
+      document.querySelectorAll('#feed-status').forEach((el) => el.remove());
+
+      loadFeed();
+      await new Promise(process.nextTick);
+
+      expect(() => onError(new Error('network'))).not.toThrow();
+    });
+  });
+
+  describe('popup login', () => {
+    const { loadFeed } = menu;
+    const loginButton = () => document.getElementById('login-button');
+    const loginFrame = () => document.getElementById('login-frame');
+
+    afterEach(() => window.history.replaceState({}, '', '/'));
+
+    beforeEach(() => {
+      jest.clearAllMocks();
+      window.history.replaceState({}, '', '/?login');
+      document.getElementById('feed-list').innerHTML = '<div id="feed-status"></div>';
+      document.getElementById('feed-list').classList.remove('hidden');
+      document.getElementById('pagination').classList.add('hidden');
+      loginButton().classList.add('hidden');
+      loginFrame().classList.add('hidden');
+      loginFrame().removeAttribute('src');
+    });
+
+    it('shows the login button when popupLogin and url are set', async () => {
+      browser.storage.local.get.mockResolvedValue({ url: 'https://shaarli.example.com', popupLogin: true });
+      global.fetch = jest.fn().mockRejectedValue(new Error('network'));
+
+      loadFeed();
+      await new Promise(process.nextTick);
+
+      expect(loginButton().classList.contains('hidden')).toBe(false);
+    });
+
+    it('hides the login button when a session exists', async () => {
+      browser.storage.local.get.mockResolvedValue({ url: 'https://shaarli.example.com', popupLogin: true });
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true, url: 'https://shaarli.example.com/', text: () => Promise.resolve('<rss></rss>'),
+      });
+      loginButton().classList.remove('hidden');
+
+      loadFeed();
+      await new Promise((resolve) => { setTimeout(resolve); });
+
+      expect(loginButton().classList.contains('hidden')).toBe(true);
+    });
+
+    it('keeps the key in the login tab when popupLogin is off', async () => {
+      browser.storage.local.get.mockResolvedValue({ url: 'https://shaarli.example.com', popupLogin: false });
+      global.fetch = jest.fn().mockRejectedValue(new Error('network'));
+
+      loadFeed();
+      await new Promise(process.nextTick);
+
+      expect(loginButton().classList.contains('hidden')).toBe(false);
+    });
+
+    it('keeps the login button hidden when popupLogin is off', async () => {
+      window.history.replaceState({}, '', '/');
+      browser.storage.local.get.mockResolvedValue({ url: 'https://shaarli.example.com', popupLogin: false });
+      global.fetch = jest.fn().mockRejectedValue(new Error('network'));
+
+      loadFeed();
+      await new Promise(process.nextTick);
+
+      expect(loginButton().classList.contains('hidden')).toBe(true);
+    });
+
+    it('keeps the login button hidden when url is empty', async () => {
+      window.history.replaceState({}, '', '/');
+      browser.storage.local.get.mockResolvedValue({ url: '', popupLogin: true });
+
+      loadFeed();
+      await new Promise(process.nextTick);
+
+      expect(loginButton().classList.contains('hidden')).toBe(true);
+    });
+
+    it('opens the login view in a tab when clicked from the popup', () => {
+      window.history.replaceState({}, '', '/');
+      browser.runtime.getURL = jest.fn((path) => `moz-extension://id/${path}`);
+      window.close = jest.fn();
+
+      loginButton().click();
+
+      expect(browser.tabs.create).toHaveBeenCalledWith({ url: 'moz-extension://id/src/menu/menu.html?login' });
+      expect(window.close).toHaveBeenCalled();
+      expect(loginFrame().classList.contains('hidden')).toBe(true);
+    });
+
+    it('opens the login page on load in a tab and hides the share button', async () => {
+      browser.storage.local.get.mockResolvedValue({ url: 'https://shaarli.example.com', popupLogin: true });
+      global.fetch = jest.fn().mockRejectedValue(new Error('network'));
+
+      document.dispatchEvent(new Event('DOMContentLoaded'));
+      await new Promise(process.nextTick);
+
+      expect(loginFrame().getAttribute('src')).toBe('https://shaarli.example.com/?do=login');
+      expect(document.getElementById('shaarli-button').classList.contains('hidden')).toBe(true);
+      expect(document.body.classList.contains('login-tab')).toBe(true);
+      expect(loginButton().classList.contains('hidden')).toBe(false);
+      expect(loginButton().title).toBe('Back to bookmarks');
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    it('first click opens the login page in the iframe and hides the list and pagination', async () => {
+      browser.storage.local.get.mockResolvedValue({ url: 'https://shaarli.example.com/', popupLogin: true });
+
+      loginButton().click();
+      await new Promise(process.nextTick);
+
+      expect(loginFrame().getAttribute('src')).toBe('https://shaarli.example.com/?do=login');
+      expect(loginFrame().classList.contains('hidden')).toBe(false);
+      expect(document.getElementById('feed-list').classList.contains('hidden')).toBe(true);
+      expect(document.getElementById('pagination').classList.contains('hidden')).toBe(true);
+    });
+
+    it('keeps pagination hidden when the feed arrives while the login view is open', async () => {
+      browser.storage.local.get.mockResolvedValue({ url: 'https://shaarli.example.com', popupLogin: true });
+
+      loginButton().click();
+      await new Promise(process.nextTick);
+      menu.itemsPerPage = 20;
+      menu.setItems(makeItems(25));
+
+      expect(document.getElementById('pagination').classList.contains('hidden')).toBe(true);
+    });
+
+    it('does not load the hidden iframe after a double click', async () => {
+      browser.storage.local.get.mockResolvedValue({ url: 'https://shaarli.example.com', popupLogin: true });
+      global.fetch = jest.fn().mockRejectedValue(new Error('network'));
+
+      loginButton().click();
+      loginButton().click();
+      await new Promise(process.nextTick);
+
+      expect(loginFrame().hasAttribute('src')).toBe(false);
+    });
+
+    it('clears the search text when the login view closes', async () => {
+      browser.storage.local.get.mockResolvedValue({ url: 'https://shaarli.example.com', popupLogin: true });
+      global.fetch = jest.fn().mockRejectedValue(new Error('network'));
+      const input = document.getElementById('search-input');
+
+      loginButton().click();
+      await new Promise(process.nextTick);
+      input.value = 'python';
+      loginButton().click();
+      await new Promise(process.nextTick);
+
+      expect(input.value).toBe('');
+    });
+
+    it('second click closes the iframe, reloads the list and restores pagination', async () => {
+      browser.storage.local.get.mockResolvedValue({
+        url: 'https://shaarli.example.com/',
+        popupLogin: true,
+        rssCount: 20,
+        cacheSize: 500,
+        cachedFeedItems: makeItems(25),
+      });
+      global.fetch = jest.fn().mockRejectedValue(new Error('network'));
+
+      loginButton().click();
+      await new Promise(process.nextTick);
+      loginButton().click();
+      await new Promise(process.nextTick);
+
+      expect(loginFrame().classList.contains('hidden')).toBe(true);
+      expect(loginFrame().hasAttribute('src')).toBe(false);
+      expect(document.getElementById('feed-list').classList.contains('hidden')).toBe(false);
+      expect(document.getElementById('pagination').classList.contains('hidden')).toBe(false);
+      expect(document.getElementById('page-info').textContent).toBe('1 / 2');
+      expect(global.fetch).toHaveBeenCalledWith(
+        'https://shaarli.example.com/?do=rss&nb=500',
+        { cache: 'no-store' },
+      );
     });
   });
 });

@@ -6,12 +6,7 @@
  * @return {void}           -
  */
 function openInPopup(url, width, height) {
-  if (browser.tabs) {
-    browser.tabs.create({
-      active: true,
-      url,
-    });
-  } else if (browser.windows) {
+  if (browser.windows) {
     browser.windows.create({
       url,
       type: 'popup',
@@ -19,6 +14,9 @@ function openInPopup(url, width, height) {
       width,
       height,
     });
+  } else {
+    // No windows API on Firefox for Android
+    browser.tabs.create({ active: true, url });
   }
 }
 
@@ -30,7 +28,8 @@ function openInPopup(url, width, height) {
 function shareCurrentTab(tab) {
   const url = tab.url;
   const title = tab.title || url;
-  browser.storage.local.get().then((storage) => {
+  const keys = ['url', 'retrieveDescription', 'sharePopup', 'popupWidth', 'popupHeight'];
+  browser.storage.local.get(keys).then((storage) => {
     if (!storage.url) {
       browser.runtime.openOptionsPage();
 
@@ -40,7 +39,11 @@ function shareCurrentTab(tab) {
     if (!storage.retrieveDescription) {
       shareUrl += `&title=${encodeURIComponent(title)}`;
     }
-    openInPopup(shareUrl, storage.popupWidth, storage.popupHeight);
+    if (storage.sharePopup) {
+      openInPopup(shareUrl, storage.popupWidth, storage.popupHeight);
+    } else {
+      browser.tabs.create({ active: true, url: shareUrl });
+    }
   });
 }
 
@@ -49,7 +52,7 @@ function shareCurrentTab(tab) {
  * @param  {number} tabId
  */
 function showPageAction(tabId) {
-  browser.storage.local.get().then((storage) => {
+  browser.storage.local.get('pageAction').then((storage) => {
     if (storage.pageAction) {
       browser.pageAction.show(tabId);
     } else {
@@ -62,7 +65,7 @@ function showPageAction(tabId) {
 Initialize
  */
 browser.tabs.query({ active: true, currentWindow: true }).then((tabs) => {
-  showPageAction(tabs[0].id);
+  if (tabs[0]) showPageAction(tabs[0].id);
 });
 
 /*
@@ -86,9 +89,10 @@ browser.runtime.onMessage.addListener((message) => {
 
     return;
   }
+  if (message.action !== 'share.main') return;
 
   browser.tabs.query({ active: true, currentWindow: true }).then((tabs) => {
-    shareCurrentTab(tabs[0]);
+    if (tabs[0]) shareCurrentTab(tabs[0]);
   });
 });
 

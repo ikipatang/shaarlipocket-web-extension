@@ -15,6 +15,8 @@ describe('storage', () => {
         url: '',
         rssCount: 20,
         cacheSize: 500,
+        popupLogin: false,
+        sharePopup: false,
       });
     });
   });
@@ -32,7 +34,7 @@ describe('storage', () => {
       );
     });
 
-    it('does not overwrite storage when url is empty string', () => {
+    it('keeps an empty url', () => {
       checkStoredSettings({ url: '' });
       expect(browser.storage.local.set).toHaveBeenCalledWith(
         expect.objectContaining({ url: '' }),

@@ -11,18 +11,7 @@ describe('background', () => {
   });
 
   describe('openInPopup', () => {
-    it('opens a new tab when browser.tabs is available', () => {
-      openInPopup('https://example.com', 800, 600);
-      expect(browser.tabs.create).toHaveBeenCalledWith({
-        active: true,
-        url: 'https://example.com',
-      });
-    });
-
-    it('falls back to popup window when browser.tabs is not available', () => {
-      const origTabs = browser.tabs;
-      browser.tabs = undefined;
-
+    it('opens a popup window when browser.windows is available', () => {
       openInPopup('https://example.com', 800, 600);
       expect(browser.windows.create).toHaveBeenCalledWith({
         url: 'https://example.com',
@@ -31,19 +20,19 @@ describe('background', () => {
         width: 800,
         height: 600,
       });
-
-      browser.tabs = origTabs;
+      expect(browser.tabs.create).not.toHaveBeenCalled();
     });
 
-    it('does nothing when neither tabs nor windows is available', () => {
-      const origTabs = browser.tabs;
+    it('opens a tab when browser.windows is not available', () => {
       const origWindows = browser.windows;
-      browser.tabs = undefined;
       browser.windows = undefined;
 
       openInPopup('https://example.com', 800, 600);
+      expect(browser.tabs.create).toHaveBeenCalledWith({
+        active: true,
+        url: 'https://example.com',
+      });
 
-      browser.tabs = origTabs;
       browser.windows = origWindows;
     });
   });
@@ -68,6 +57,28 @@ describe('background', () => {
         + `&title=${encodeURIComponent(tab.title)}`;
       expect(browser.tabs.create).toHaveBeenCalledWith(
         expect.objectContaining({ url: expectedUrl }),
+      );
+    });
+
+    it('opens a tab and no window when sharePopup is false', async () => {
+      browser.storage.local.get.mockResolvedValue({ ...settings, sharePopup: false });
+      shareCurrentTab(tab);
+      await new Promise(process.nextTick);
+
+      expect(browser.tabs.create).toHaveBeenCalledWith({
+        active: true,
+        url: expect.stringContaining('?post='),
+      });
+      expect(browser.windows.create).not.toHaveBeenCalled();
+    });
+
+    it('opens a popup window when sharePopup is true', async () => {
+      browser.storage.local.get.mockResolvedValue({ ...settings, sharePopup: true });
+      shareCurrentTab(tab);
+      await new Promise(process.nextTick);
+
+      expect(browser.windows.create).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'popup', width: 800, height: 900 }),
       );
     });
 
@@ -160,9 +171,38 @@ describe('background', () => {
       expect(browser.runtime.openOptionsPage).toHaveBeenCalled();
     });
 
-    it('onMessage shares current tab for other actions', async () => {
+    it('onMessage ignores an unknown action and shares nothing', async () => {
+      onMessageCallback({ action: 'unknown.action' });
+      await new Promise(process.nextTick);
+
+      expect(browser.tabs.query).not.toHaveBeenCalled();
+      expect(browser.tabs.create).not.toHaveBeenCalled();
+      expect(browser.runtime.openOptionsPage).not.toHaveBeenCalled();
+    });
+
+    it('onMessage throws nothing when the tab query is empty', async () => {
+      browser.tabs.query.mockResolvedValueOnce([]);
+      onMessageCallback({ action: 'share.main' });
+      await new Promise(process.nextTick);
+      await new Promise(process.nextTick);
+
+      expect(browser.tabs.create).not.toHaveBeenCalled();
+    });
+
+    it('initialization throws nothing when the tab query is empty', async () => {
+      browser.tabs.query.mockResolvedValueOnce([]);
+      // eslint-disable-next-line global-require
+      jest.isolateModules(() => require('../src/background'));
+      await new Promise(process.nextTick);
+      await new Promise(process.nextTick);
+
+      expect(browser.pageAction.show).not.toHaveBeenCalled();
+      expect(browser.pageAction.hide).not.toHaveBeenCalled();
+    });
+
+    it('onMessage shares current tab for share.main', async () => {
       const tab = { url: 'https://example.com', title: 'Test' };
-      browser.tabs.query.mockResolvedValue([tab]);
+      browser.tabs.query.mockResolvedValueOnce([tab]);
       browser.storage.local.get.mockResolvedValue({
         url: 'https://shaarli.example.com',
         retrieveDescription: false,

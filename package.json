@@ -1,6 +1,6 @@
 {
   "name": "shaarlipocket-web-extension",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "description": "Share links to Shaarli and browse your recent bookmarks",
   "main": "src/background.js",
   "keywords": [
@@ -14,7 +14,7 @@
     "url": "https://github.com/ikipatang/shaarlipocket-web-extension.git"
   },
   "author": "ikipatang",
-  "license": "GPL-3.0",
+  "license": "GPL-3.0-or-later",
   "devDependencies": {
     "conventional-changelog": "^7.2.0",
     "conventional-changelog-conventionalcommits": "^9.3.0",

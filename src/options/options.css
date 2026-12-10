@@ -118,6 +118,17 @@ input[type="number"] {
   background: #004578;
 }
 
+.session-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+#logout-button {
+  padding: 4px 12px;
+  cursor: pointer;
+}
+
 @media (prefers-color-scheme: dark) {
   body {
     color: #fbfbfe;

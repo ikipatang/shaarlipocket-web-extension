@@ -4,6 +4,8 @@ Default settings. Initialize storage to these values.
 const DEFAULT_SETTINGS = {
   retrieveDescription: true,
   pageAction: true,
+  popupLogin: false,
+  sharePopup: false,
   popupWidth: 800,
   popupHeight: 900,
   url: '',

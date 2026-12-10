@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
     <meta charset="utf-8">
+  <title>Shaarlipocket settings</title>
     <link rel="stylesheet" href="options.css"/>
   </head>
   <body>
@@ -22,10 +23,23 @@
             <span>Automatically retrieve description</span>
           </label>
         </div>
+        <div class="row session-row">
+          <label>
+            <input id="popupLogin" type="checkbox" name="popupLogin">
+            <span>Log in to Shaarli from the popup</span>
+          </label>
+          <button id="logout-button" type="button">Logout</button>
+        </div>
       </fieldset>
 
       <fieldset>
         <legend>Popup</legend>
+        <div class="row">
+          <label>
+            <input id="sharePopup" type="checkbox" name="sharePopup">
+            <span>Share in a popup window</span>
+          </label>
+        </div>
         <div class="row">
           <label>
             <span>Width</span>
@@ -64,11 +78,13 @@
         </div>
       </fieldset>
 
+      <p id="status" role="status"></p>
       <div class="button-row">
         <button id="save-button" type="submit">Save</button>
       </div>
     </div>
 
+    <script src="../session.js"></script>
     <script src="options.js"></script>
   </body>
 </html>

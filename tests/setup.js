@@ -1,3 +1,7 @@
+// Loaded by a <script> tag in the extension pages
+global.isLoggedIn = require('../src/session').isLoggedIn;
+global.originPattern = require('../src/session').originPattern;
+
 // Mock browser WebExtension API
 global.browser = {
   storage: {
@@ -21,6 +25,11 @@ global.browser = {
   },
   windows: {
     create: jest.fn(() => Promise.resolve()),
+  },
+  permissions: {
+    request: jest.fn(() => Promise.resolve(true)),
+    contains: jest.fn(() => Promise.resolve(true)),
+    remove: jest.fn(() => Promise.resolve(true)),
   },
   browserAction: {
     setPopup: jest.fn(),

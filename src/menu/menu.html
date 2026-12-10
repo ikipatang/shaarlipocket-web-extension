@@ -162,7 +162,7 @@
 
     .feed-item-date {
       font-size: 11px;
-      color: #888;
+      color: #6b6b6b;
     }
 
     .feed-item-tags {
@@ -181,12 +181,29 @@
     .feed-status {
       padding: 24px;
       text-align: center;
-      color: #888;
+      color: #6b6b6b;
       font-size: 12px;
     }
 
+    .login-frame {
+      width: 100%;
+      height: 480px;
+      border: 0;
+    }
+
+    /* The login tab uses the whole window; 49px is the header */
+    body.login-tab {
+      width: auto;
+    }
+
+    .login-tab .login-frame {
+      display: block;
+      height: calc(100vh - 49px);
+    }
+
+    /* !important: beats .pagination (declared later) and .login-tab .login-frame (more specific) */
     .hidden {
-      display: none;
+      display: none !important;
     }
 
     /* Pagination */
@@ -353,7 +370,7 @@
         <circle cx="11" cy="11" r="8"></circle>
         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
       </svg>
-      <input type="text" class="search-input" id="search-input" placeholder="Filter bookmarks...">
+      <input type="text" class="search-input" id="search-input" placeholder="Filter bookmarks..." aria-label="Filter bookmarks">
     </div>
     <button class="header-btn share-btn" id="shaarli-button" title="Share this page">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -362,6 +379,11 @@
         <circle cx="18" cy="19" r="3"></circle>
         <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
         <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+      </svg>
+    </button>
+    <button class="header-btn hidden" id="login-button" title="Log in to Shaarli">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
       </svg>
     </button>
     <button class="header-btn" id="settings-button" title="Settings">
@@ -375,18 +397,20 @@
     <div class="feed-status" id="feed-status">Loading...</div>
   </div>
   <div class="pagination hidden" id="pagination">
-    <button class="page-btn" id="prev-btn" disabled>
+    <button class="page-btn" id="prev-btn" aria-label="Previous page" disabled>
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="15 18 9 12 15 6"></polyline>
       </svg>
     </button>
     <span class="page-info" id="page-info">1 / 1</span>
-    <button class="page-btn" id="next-btn" disabled>
+    <button class="page-btn" id="next-btn" aria-label="Next page" disabled>
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="9 18 15 12 9 6"></polyline>
       </svg>
     </button>
   </div>
+  <iframe id="login-frame" class="login-frame hidden" title="Shaarli login" sandbox="allow-forms allow-scripts allow-same-origin"></iframe>
+  <script src="../session.js"></script>
   <script src="menu.js"></script>
 </body>
 </html>

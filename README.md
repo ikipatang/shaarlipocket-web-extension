@@ -18,6 +18,8 @@ This extension is inspired by [in-my-pocket](https://github.com/pabuisson/in-my-
 
 ## Installation
 
+Requires Firefox 142 or later.
+
 ```bash
 npm install
 ```
@@ -43,13 +45,25 @@ npm run build         # Build .zip package in web-ext-artifacts/
 
 Open the extension preferences to set:
 
-- **Shaarli URL** — your Shaarli instance URL
-- **Popup dimensions** — width and height of the share window
-- **RSS count** — number of bookmarks per page
-- **Show menu** — toggle the browser action popup
-- **Page action** — show a share button in the address bar
-- **Retrieve description** — auto-fill the description field
+- **Shaarli URL**: your Shaarli instance URL. Saving asks Firefox for access to that host only (see below)
+- **Share in a popup window**: share in a popup window of the size set below. When off, sharing opens a tab
+- **Width** and **Height**: size of the share popup window
+- **Number of items per page**: bookmarks shown per page in the popup
+- **Local cache size**: how many bookmarks are kept in the local cache
+- **Button in address bar**: show a share button in the address bar
+- **Automatically retrieve description**: auto-fill the description field when sharing
+- **Log in to Shaarli from the popup**: the key button opens the Shaarli login in a tab (for container extensions). A Logout button sits next to it in the settings
+
+### Permissions and host access
+
+The extension asks for `activeTab` (the tab you share) and `storage` (your settings and cache).
+
+When you click Save with a Shaarli URL, Firefox asks you to allow access to that host only. Without this access the popup shows "Open settings and click Save to allow access". If you refuse, the settings show "Access refused: bookmarks and login will not work".
+
+## Data and privacy
+
+The page address and title are sent only to the Shaarli instance you configure, when you share. Bookmarks are cached locally. No telemetry, nothing is sent to the author.
 
 ## License
 
-[GPL-3.0](LICENSE)
+[GPL-3.0-or-later](LICENSE)

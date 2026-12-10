@@ -1,3 +1,5 @@
+/* global isLoggedIn, originPattern */
+
 // Toolbar buttons
 document.getElementById('visit-button').addEventListener('click', () => {
   browser.storage.local.get().then((storage) => {
@@ -20,6 +22,9 @@ document.getElementById('shaarli-button').addEventListener('click', () => {
   window.close();
 });
 
+// Only the tab opened by the key button carries ?login
+const inLoginTab = () => window.location.search === '?login';
+
 // Pagination state
 let maxCachedItems = 500;
 let itemsPerPage = 20;
@@ -34,6 +39,7 @@ let allItems = [];
 function parseRss(xml) {
   const parser = new DOMParser();
   const doc = parser.parseFromString(xml, 'text/xml');
+  if (doc.querySelector('parsererror') || !doc.querySelector('rss')) throw new Error('not an RSS feed');
   const items = doc.querySelectorAll('item');
   const results = [];
   items.forEach((item) => {
@@ -69,6 +75,18 @@ function formatDate(dateStr) {
 }
 
 /**
+ * Show a message in the feed status line, visible even after items were shown
+ * @param  {string} text -
+ * @return {void}        -
+ */
+function setStatus(text) {
+  const statusEl = document.getElementById('feed-status');
+  if (!statusEl) return;
+  statusEl.textContent = text;
+  statusEl.classList.remove('hidden');
+}
+
+/**
  * Render feed items into the feed list
  * @param  {Array} items -
  * @return {void}        -
@@ -81,12 +99,12 @@ function renderFeed(items) {
   feedList.querySelectorAll('.feed-item').forEach((feedItem) => feedItem.remove());
 
   if (items.length === 0) {
-    if (statusEl) statusEl.textContent = 'No bookmarks found';
+    setStatus('No bookmarks found');
 
     return;
   }
 
-  if (statusEl) statusEl.remove();
+  if (statusEl) statusEl.classList.add('hidden');
 
   items.forEach((item) => {
     const feedItem = document.createElement('a');
@@ -148,7 +166,8 @@ function updatePagination(hideControls) {
   const paginationEl = document.getElementById('pagination');
   if (!paginationEl) return;
 
-  if (hideControls) {
+  // A late feed response must not show the pagination over the login view
+  if (hideControls || document.getElementById('feed-list').classList.contains('hidden')) {
     paginationEl.classList.add('hidden');
 
     return;
@@ -202,11 +221,29 @@ function setItems(items) {
  * @return {void}
  */
 function loadFeed() {
-  const statusEl = document.getElementById('feed-status');
+  browser.storage.local.get().then(async (storage) => {
+    // Without access to the Shaarli host, the popup sends it no request
+    const pattern = storage.url && originPattern(storage.url);
+    const allowed = !pattern || await browser.permissions.contains({ origins: [pattern] });
+    // The key only shows when there is no session (or the server cannot tell)
+    const loginButton = document.getElementById('login-button');
+    if (storage.popupLogin && storage.url && allowed) {
+      isLoggedIn(storage.url)
+        .then((loggedIn) => loginButton.classList.toggle('hidden', loggedIn))
+        .catch(() => loginButton.classList.remove('hidden'));
+    } else {
+      // The login tab keeps its key: it is the only way back to the login view
+      loginButton.classList.toggle('hidden', !inLoginTab());
+    }
 
-  browser.storage.local.get().then((storage) => {
     if (!storage.url) {
-      statusEl.textContent = 'Configure your Shaarli URL in settings';
+      setStatus('Configure your Shaarli URL in settings');
+
+      return;
+    }
+
+    if (!allowed) {
+      setStatus('Open settings and click Save to allow access');
 
       return;
     }
@@ -222,7 +259,7 @@ function loadFeed() {
     // Fetch latest bookmarks in background
     const rssUrl = `${storage.url.replace(/\/$/, '')}/?do=rss&nb=${maxCachedItems}`;
 
-    fetch(rssUrl)
+    fetch(rssUrl, { cache: 'no-store' })
       .then((response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
@@ -235,11 +272,39 @@ function loadFeed() {
       })
       .catch((err) => {
         if (!storage.cachedFeedItems || storage.cachedFeedItems.length === 0) {
-          statusEl.textContent = `Failed to load feed: ${err.message}`;
+          setStatus(`Failed to load feed: ${err.message}`);
         }
       });
   });
 }
+
+// Login view, in its own tab: opened outside any container, so the popup sees the Shaarli cookie
+document.getElementById('login-button').addEventListener('click', () => {
+  // Password managers take the focus, which closes the popup: log in from a tab
+  if (!inLoginTab()) {
+    browser.tabs.create({ url: browser.runtime.getURL('src/menu/menu.html?login') });
+    window.close();
+
+    return;
+  }
+
+  const frame = document.getElementById('login-frame');
+  const opening = frame.classList.contains('hidden');
+  frame.classList.toggle('hidden', !opening);
+  document.getElementById('login-button').title = opening ? 'Back to bookmarks' : 'Log in to Shaarli';
+  document.getElementById('feed-list').classList.toggle('hidden', opening);
+  if (opening) {
+    document.getElementById('pagination').classList.add('hidden');
+    browser.storage.local.get().then((storage) => {
+      // A second click may have closed the view in the meantime
+      if (!frame.classList.contains('hidden')) frame.src = `${storage.url.replace(/\/$/, '')}/?do=login`;
+    });
+  } else {
+    frame.removeAttribute('src');
+    document.getElementById('search-input').value = '';
+    loadFeed(); // restores the list and pagination through setItems
+  }
+});
 
 // Pagination buttons
 document.getElementById('prev-btn').addEventListener('click', () => {
@@ -262,7 +327,17 @@ document.getElementById('next-btn').addEventListener('click', () => {
 // Init
 /* istanbul ignore next */
 document.addEventListener('DOMContentLoaded', () => {
-  loadFeed();
+  if (!inLoginTab()) {
+    loadFeed();
+
+    return;
+  }
+
+  // No loadFeed here: the list is behind the login view, and closing the view loads it
+  document.body.classList.add('login-tab');
+  document.getElementById('shaarli-button').classList.add('hidden'); // would share this tab
+  document.getElementById('login-button').classList.remove('hidden');
+  document.getElementById('login-button').click();
 });
 
 if (typeof module !== 'undefined') {
